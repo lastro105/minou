@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Minou</title>
+<meta name="claude:search" content="Accessoire de tour de magie : un faux écran de verrouillage avec un chaton en noir et blanc. On tape un nombre sur un clavier, il s'ajoute à l'heure affichée, puis les minutes redescendent une à une jusqu'à l'heure réelle.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Minou">
+<link rel="apple-touch-icon" href="icone.png">
+<link rel="icon" href="icone.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none;touch-action:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;color:#fff}
+#ecran,#clavier{position:fixed;top:0;left:0;width:100vw;height:100vh;overflow:hidden}
+#scene{position:absolute;left:50%;top:50%;width:375px;height:667px;transform-origin:0 0;background:url(fond.jpg) 0 0/375px 667px;isolation:isolate}
+#scene>*{position:absolute;pointer-events:none}
+#statut{left:0;top:0;width:375px;height:22px}
+.app #statut{display:none}
+.app.masque #scene{background-image:url(fond-app.jpg)}
+#date{left:0;width:100%;top:53px;text-align:center;font-size:21.5px;line-height:27px;font-weight:600}
+.heure{left:0;top:0;width:375px;height:667px}
+.lumiere{mix-blend-mode:plus-lighter}
+.heure i{position:absolute;top:84.5px;height:159px;background:url(chiffres.png) 0 0/auto 318px no-repeat}
+#queue{left:90px;top:160px;width:110px;height:90px}
+#clavier{background:#333 url(flou.jpg) center/cover;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:2;
+  transition:opacity .35s ease,transform .35s ease}
+#clavier.cache{opacity:0;visibility:hidden;transform:scale(1.06);transition:opacity .35s ease,transform .35s ease,visibility 0s .35s}
+#clavier p{margin:0;font-size:20px;line-height:26px;font-weight:400}
+#nombre{height:64px;margin:10px 0 24px;font-size:52px;line-height:64px;font-weight:300}
+#touches{display:grid;grid-template-columns:repeat(3,76px);gap:14px 24px}
+button{height:76px;border:0;border-radius:50%;background:rgba(255,255,255,.17);color:#fff;font-family:inherit;font-size:36px;line-height:1;font-weight:400;padding:0;touch-action:manipulation;transition:background .35s}
+button:active{background:rgba(255,255,255,.5);transition:none}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#effacer,#ok{background:none;font-size:17px}
+#effacer:active,#ok:active{opacity:.4}
+#ok{font-weight:600}
+#ok:disabled{opacity:.35}
+@media(max-height:600px){#touches{grid-template-columns:repeat(3,62px);gap:9px 20px}button{height:62px;font-size:30px}#nombre{margin:2px 0 8px}}
+</style>
+</head>
+<body>
+<div id="ecran">
+  <div id="scene">
+    <img id="statut" src="statut.jpg" alt="">
+    <div id="date"></div>
+    <div id="chiffres" role="img" hidden></div>
+    <img id="queue" src="queue.png" alt="">
+  </div>
+</div>
+<div id="clavier">
+  <p>Choisis un nombre</p>
+  <div id="nombre" aria-live="polite"></div>
+  <div id="touches"></div>
+</div>
+<script>
+{
+// Réglages du tour
+const ATTENTE = 10;     // secondes avant que les minutes commencent à descendre
+const PAS = 2;          // secondes entre deux minutes retirées
+const CHIFFRES_MAX = 3; // longueur maximale du nombre
+const MASQUER_HEURE = true; // lumière blanche en haut, pour cacher la vraie heure de la barre d'état de l'iPhone
+
+// Position et largeur de chaque chiffre dans chiffres.png
+const PLANCHE = {"w": 1346, "g": {"0": [0, 125.4], "1": [138, 76.5], "2": [227, 115.0], "3": [354, 124.4], "4": [491, 129.0], "5": [632, 120.4], "6": [765, 123.4], "7": [901, 113.0], "8": [1026, 123.4], "9": [1162, 123.4], ":": [1298, 36.0]}};
+
+const $ = id => document.getElementById(id);
+const app = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+document.documentElement.classList.toggle('app', app);
+document.documentElement.classList.toggle('masque', MASQUER_HEURE);
+
+function cadrer() {
+  const r = $('ecran').getBoundingClientRect(), s = Math.max(r.width / 375, r.height / 667);
+  // Sur un écran large (ordinateur), on montre le téléphone entier
+  const k = r.width > r.height ? r.height / 667 : s;
+  $('scene').style.transform = `scale(${k}) translate(-50%,-50%)`;
+}
+addEventListener('resize', cadrer);
+cadrer();
+
+let saisie = '', depart = null, ajout = 0, affiche = null;
+
+function dessiner(minute) {
+  if (minute === affiche) return;
+  affiche = minute;
+  const d = new Date(minute * 60000), deux = n => String(n).padStart(2, '0');
+  const txt = deux(d.getHours()) + ':' + deux(d.getMinutes());
+  const jour = d.toLocaleDateString('fr-FR', { weekday: 'short' });
+  const mois = d.toLocaleDateString('fr-FR', { month: 'short' });
+  $('date').textContent = jour[0].toUpperCase() + jour.slice(1) + ' ' + d.getDate() + ' ' + mois;
+  const g = c => PLANCHE.g[c], ESPACE = 17;
+  let x = 375.5 - ([...txt].reduce((s, c) => s + g(c)[1], 0) + 4 * ESPACE) / 2;
+  let lumiere = '', ombre = '';
+  for (const c of txt) {
+    const [u, l] = g(c), boite = `left:${Math.round(x) / 2 - 3}px;width:${Math.ceil(l) / 2 + 6}px;background-position:${-u / 2}px `;
+    lumiere += `<i style="${boite}0"></i>`;
+    ombre += `<i style="${boite}-159px"></i>`;
+    x += l + ESPACE;
+  }
+  const anciens = document.querySelectorAll('.heure');
+  const fondu = anciens.length && $('clavier').className === 'cache' ? 300 : 0;
+  for (const [nom, html] of [['ombre', ombre], ['lumiere', lumiere]]) {
+    const e = document.createElement('div');
+    e.className = 'heure ' + nom; e.innerHTML = html;
+    $('scene').insertBefore(e, $('queue'));
+    if (fondu) e.animate({ opacity: [0, 1] }, fondu);
+  }
+  for (const e of anciens) {
+    if (!fondu) { e.remove(); continue; }
+    e.animate({ opacity: [1, 0] }, { duration: fondu, fill: 'forwards' });
+    setTimeout(() => e.remove(), fondu);
+  }
+  $('chiffres').setAttribute('aria-label', txt);
+}
+
+function actualiser() {
+  const t = Date.now(), reelle = Math.floor(t / 60000);
+  if (depart === null) return dessiner(reelle);
+  const s = (t - depart) / 1000;
+  const retirees = s < ATTENTE ? 0 : Math.floor((s - ATTENTE) / PAS) + 1;
+  // On s'arrête sur l'heure réelle, puis l'horloge continue normalement
+  dessiner(Math.max(Math.floor(depart / 60000) + ajout - retirees, reelle));
+}
+setInterval(actualiser, 100);
+
+let veille = null;
+async function garderAllume() {
+  try { veille = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+
+function montrer() { $('nombre').textContent = saisie; $('ok').disabled = !saisie; }
+function demander() {
+  saisie = ''; depart = null; montrer(); $('clavier').className = '';
+}
+function valider() {
+  if (!saisie) return;
+  ajout = Number(saisie); depart = Date.now(); affiche = null;
+  actualiser(); $('clavier').className = 'cache'; document.activeElement?.blur(); garderAllume();
+}
+function chiffre(c) { if (saisie.length < CHIFFRES_MAX) { saisie = String(Number(saisie + c)); montrer(); } }
+function effacer() { saisie = saisie.slice(0, -1); montrer(); }
+
+$('touches').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-c="${n}">${n}</button>`).join('')
+  + '<button id="effacer">Effacer</button><button data-c="0">0</button><button id="ok">OK</button>';
+$('touches').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.c) chiffre(b.dataset.c); else if (b.id === 'ok') valider(); else effacer();
+});
+addEventListener('keydown', e => {
+  if ($('clavier').className) return;
+  if (/^\d$/.test(e.key)) chiffre(e.key);
+  else if (e.key === 'Backspace') effacer();
+  else if (e.key === 'Enter') { e.preventDefault(); valider(); }
+});
+
+// Recommencer : appui long (1 s) sur l'écran, ou retour dans l'app depuis l'icône
+let appui;
+$('ecran').addEventListener('pointerdown', () => { clearTimeout(appui); appui = setTimeout(demander, 1000); });
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => clearTimeout(appui));
+addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(appui); demander(); } });
+
+demander();
+actualiser();
+// Fonctionne sans réseau une fois installé
+if (app && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
