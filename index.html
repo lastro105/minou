@@ -31,16 +31,22 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
   transition:opacity .35s ease,transform .35s ease}
 #clavier.cache{opacity:0;visibility:hidden;transform:scale(1.06);transition:opacity .35s ease,transform .35s ease,visibility 0s .35s}
 #clavier p{margin:0;font-size:20px;line-height:26px;font-weight:400}
-#nombre{height:64px;margin:10px 0 24px;font-size:52px;line-height:64px;font-weight:300}
-#touches{display:grid;grid-template-columns:repeat(3,76px);gap:14px 24px}
-button{height:76px;border:0;border-radius:50%;background:rgba(255,255,255,.17);color:#fff;font-family:inherit;font-size:36px;line-height:1;font-weight:400;padding:0;touch-action:manipulation;transition:background .35s}
-button:active{background:rgba(255,255,255,.5);transition:none}
+#nombre{display:flex;gap:14px;height:34px;margin:16px 0 38px}
+#nombre span{width:22px;height:34px;display:grid;place-items:center;font-size:28px;line-height:34px;font-weight:400}
+#nombre span:empty::before{content:"";width:13px;height:13px;border:1.25px solid #fff;border-radius:50%}
+#touches{display:grid;grid-template-columns:repeat(3,76px);gap:14px 25px}
+button{position:relative;height:76px;border:0;border-radius:50%;color:#fff;font-family:inherit;padding:0;touch-action:manipulation;transition:background .4s;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.16);box-shadow:inset 1px 1px .5px -.5px rgba(255,255,255,.5),inset -1px -1px .5px -.5px rgba(255,255,255,.35),inset 0 0 6px rgba(255,255,255,.06)}
+button b{font-size:36px;line-height:38px;font-weight:400}
+button small{font-size:10px;line-height:11px;height:11px;font-weight:700;letter-spacing:2px;margin-right:-2px}
+button:active{background:rgba(255,255,255,.52);transition:none}
 button:focus-visible{outline:2px solid #fff;outline-offset:2px}
-#effacer,#ok{background:none;font-size:17px}
-#effacer:active,#ok:active{opacity:.4}
-#ok{font-weight:600}
-#ok:disabled{opacity:.35}
-@media(max-height:600px){#touches{grid-template-columns:repeat(3,62px);gap:9px 20px}button{height:62px;font-size:30px}#nombre{margin:2px 0 8px}}
+#effacer{grid-column:3;background:none;box-shadow:none;font-size:17px;transition:opacity .2s}
+#effacer:active{opacity:.35}
+#effacer[hidden]{display:none}
+[data-c="0"]{grid-column:2}
+@media(max-height:600px){#touches{grid-template-columns:repeat(3,64px);gap:9px 22px}button{height:64px}button b{font-size:30px;line-height:31px}#nombre{margin:8px 0 16px}}
 </style>
 </head>
 <body>
@@ -53,7 +59,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
   </div>
 </div>
 <div id="clavier">
-  <p>Choisis un nombre</p>
+  <p>Choisis 6 chiffres</p>
   <div id="nombre" aria-live="polite"></div>
   <div id="touches"></div>
 </div>
@@ -62,7 +68,8 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 // Réglages du tour
 const ATTENTE = 10;     // secondes avant que les minutes commencent à descendre
 const PAS = 2;          // secondes entre deux minutes retirées
-const CHIFFRES_MAX = 3; // longueur maximale du nombre
+const CHIFFRES = 6;     // nombre de chiffres à taper (validation automatique au dernier)
+const UTILES = 2;       // les derniers chiffres tapés donnent les minutes ajoutées : 482907 -> 7
 const MASQUER_HEURE = true; // lumière blanche en haut, pour cacher la vraie heure de la barre d'état de l'iPhone
 
 // Position et largeur de chaque chiffre dans chiffres.png
@@ -132,30 +139,39 @@ async function garderAllume() {
   try { veille = await navigator.wakeLock.request('screen'); } catch (e) {}
 }
 
-function montrer() { $('nombre').textContent = saisie; $('ok').disabled = !saisie; }
+function montrer() {
+  $('nombre').innerHTML = Array.from({ length: CHIFFRES }, (_, i) => `<span>${saisie[i] ?? ''}</span>`).join('');
+  $('effacer').hidden = !saisie;
+}
 function demander() {
   saisie = ''; depart = null; montrer(); $('clavier').className = '';
 }
 function valider() {
-  if (!saisie) return;
-  ajout = Number(saisie); depart = Date.now(); affiche = null;
+  if (saisie.length < CHIFFRES) return;
+  ajout = Number(saisie.slice(-UTILES)); depart = Date.now(); affiche = null;
   actualiser(); $('clavier').className = 'cache'; document.activeElement?.blur(); garderAllume();
 }
-function chiffre(c) { if (saisie.length < CHIFFRES_MAX) { saisie = String(Number(saisie + c)); montrer(); } }
-function effacer() { saisie = saisie.slice(0, -1); montrer(); }
+function chiffre(c) {
+  if (saisie.length >= CHIFFRES) return;
+  saisie += c; montrer();
+  if (saisie.length === CHIFFRES) setTimeout(valider, 180);
+}
+function effacer() { if (saisie.length < CHIFFRES) saisie = saisie.slice(0, -1); montrer(); }
 
-$('touches').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-c="${n}">${n}</button>`).join('')
-  + '<button id="effacer">Effacer</button><button data-c="0">0</button><button id="ok">OK</button>';
+const LETTRES = ['', 'ABC', 'DEF', 'GHI', 'JKL', 'MNO', 'PQRS', 'TUV', 'WXYZ'];
+$('touches').innerHTML = [...LETTRES, null].map((l, i) => {
+  const n = (i + 1) % 10;
+  return `<button data-c="${n}" aria-label="${n}"><b>${n}</b>${l === null ? '' : `<small>${l}</small>`}</button>`;
+}).join('') + '<button id="effacer" hidden>Effacer</button>';
 $('touches').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.dataset.c) chiffre(b.dataset.c); else if (b.id === 'ok') valider(); else effacer();
+  if (b.dataset.c) chiffre(b.dataset.c); else effacer();
 });
 addEventListener('keydown', e => {
   if ($('clavier').className) return;
   if (/^\d$/.test(e.key)) chiffre(e.key);
   else if (e.key === 'Backspace') effacer();
-  else if (e.key === 'Enter') { e.preventDefault(); valider(); }
 });
 
 // Recommencer : appui long (1 s) sur l'écran, ou retour dans l'app depuis l'icône
