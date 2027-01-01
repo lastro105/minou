@@ -1,5 +1,5 @@
 // Garde la page en mémoire pour qu'elle s'ouvre sans réseau.
-const CACHE = 'minou-4';
+const CACHE = 'minou-5';
 const FICHIERS = ['./', 'fond.jpg', 'fond-app.jpg', 'flou.jpg', 'chiffres.png', 'queue.png', 'statut.jpg', 'icone.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(

@@ -33,9 +33,9 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
   transition:opacity .35s ease,transform .35s ease}
 #clavier.cache{opacity:0;visibility:hidden;transform:scale(1.06);transition:opacity .35s ease,transform .35s ease,visibility 0s .35s}
 #clavier p{margin:0;font-size:20px;line-height:26px;font-weight:400}
-#nombre{display:flex;gap:14px;height:34px;margin:16px 0 38px}
-#nombre span{width:22px;height:34px;display:grid;place-items:center;font-size:28px;line-height:34px;font-weight:400}
-#nombre span:empty::before{content:"";width:13px;height:13px;border:1.25px solid #fff;border-radius:50%}
+#nombre{display:flex;gap:23px;height:13px;margin:22px 0 52px}
+#nombre span{width:13px;height:13px;border:1.25px solid #fff;border-radius:50%;transition:background .25s}
+#nombre span.plein{background:#fff;transition:none}
 #touches{display:grid;grid-template-columns:repeat(3,76px);gap:14px 25px}
 button{position:relative;height:76px;border:0;border-radius:50%;color:#fff;font-family:inherit;padding:0;touch-action:manipulation;transition:background .4s;
   display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -48,7 +48,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #effacer:active{opacity:.35}
 #effacer[hidden]{display:none}
 [data-c="0"]{grid-column:2}
-@media(max-height:600px){#touches{grid-template-columns:repeat(3,64px);gap:9px 22px}button{height:64px}button b{font-size:30px;line-height:31px}#nombre{margin:8px 0 16px}}
+@media(max-height:600px){#touches{grid-template-columns:repeat(3,64px);gap:9px 22px}button{height:64px}button b{font-size:30px;line-height:31px}#nombre{margin:16px 0 28px}}
 </style>
 </head>
 <body>
@@ -62,7 +62,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 </div>
 <div id="clavier">
   <p>Choisis 6 chiffres</p>
-  <div id="nombre" aria-live="polite"></div>
+  <div id="nombre" role="img"></div>
   <div id="touches"></div>
 </div>
 <script>
@@ -143,8 +143,10 @@ async function garderAllume() {
   try { veille = await navigator.wakeLock.request('screen'); } catch (e) {}
 }
 
+$('nombre').innerHTML = '<span></span>'.repeat(CHIFFRES);
 function montrer() {
-  $('nombre').innerHTML = Array.from({ length: CHIFFRES }, (_, i) => `<span>${saisie[i] ?? ''}</span>`).join('');
+  [...$('nombre').children].forEach((rond, i) => rond.classList.toggle('plein', i < saisie.length));
+  $('nombre').setAttribute('aria-label', `${saisie.length} chiffres sur ${CHIFFRES}`);
   $('effacer').hidden = !saisie;
 }
 function demander() {
