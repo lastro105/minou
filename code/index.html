@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Déclic</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Déclic">
+<link rel="apple-touch-icon" href="icone.png">
+<link rel="icon" href="icone.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none;touch-action:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;color:#fff}
+.plein-ecran{position:fixed;top:0;left:0;width:100vw;height:100vh;height:100dvh;overflow:hidden}
+.app .plein-ecran{height:100vh}
+button{border:0;padding:0;color:#fff;font-family:inherit;background:none;touch-action:manipulation}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+/* Écran de code : la capture sert de fond, les éléments vivants sont posés dessus (base 375 x 667) */
+#code{z-index:2;background:#333;transition:opacity .28s ease,transform .28s ease}
+#code.ouvert{opacity:0;transform:scale(1.08);pointer-events:none}
+#scene{position:absolute;left:0;top:0;width:375px;height:667px;transform-origin:0 0;background:url(fond.jpg) 0 0/375px 667px}
+#scene>*{position:absolute}
+#point{left:198px;top:99px;width:7px;height:7px;background:url(point.png) 0 0/7px 7px;opacity:0}
+.arme #point{opacity:1}
+#ronds{left:0;top:139.5px;width:375px;height:13px}
+#ronds span{position:absolute;top:0;width:13px;height:13px;border:1px solid #fff;border-radius:50%;transition:background .25s}
+#ronds span.plein{background:#fff;transition:none}
+#ronds.refus{animation:refus .42s linear}
+@keyframes refus{0%,100%{transform:none}14%{transform:translateX(-32px)}32%{transform:translateX(28px)}50%{transform:translateX(-20px)}68%{transform:translateX(13px)}84%{transform:translateX(-6px)}}
+#touches button{position:absolute;width:75px;height:75px;border-radius:50%;transition:background .4s}
+#touches button:active{background:rgba(255,255,255,.42);transition:none}
+#touches .texte{width:110px;height:44px;border-radius:10px;top:596px}
+#touches .texte:active{background:none}
+#effacer{font-size:16.5px;line-height:45px}
+#effacer.actif{background:url(vide.jpg) 22.500px 10px/65px 25px no-repeat!important}
+#effacer.actif:active{color:rgba(255,255,255,.4)}
+
+/* Écran d'accueil */
+#accueil{background:#222 url(accueil.jpg) center/cover}
+#accueil.perso{background-size:100% 100%}
+#accueil.perso>*{display:none}
+#grille,#dock{display:grid;grid-template-columns:repeat(4,60px);justify-content:space-between}
+#grille{padding:28px 27px 0;row-gap:14px}
+.ic{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;line-height:15px;white-space:nowrap;width:60px}
+.ic svg{width:60px;height:60px;border-radius:14px;display:block;flex:none}
+.ic span{text-shadow:0 0 4px rgba(0,0,0,.35)}
+#dock{position:absolute;left:10px;right:10px;bottom:10px;height:82px;padding:11px 17px;border-radius:30px;background:rgba(255,255,255,.24);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+#chercher{position:absolute;bottom:104px;left:50%;transform:translateX(-50%);height:29px;padding:0 12px;border-radius:15px;background:rgba(255,255,255,.2);font-size:13px;line-height:29px;font-weight:500}
+#accueil.arrive{animation:fond .5s ease-out}
+#accueil.arrive .ic{animation:arrive .55s cubic-bezier(.2,.85,.3,1) both}
+@keyframes arrive{from{transform:translate(var(--x),var(--y)) scale(1.9);opacity:0}}
+@keyframes fond{from{transform:scale(1.14);opacity:.25}}
+
+/* Réglages cachés */
+#reglages{z-index:5;background:#1c1c1e;padding:60px 20px 20px;font-size:16px;line-height:1.4;overflow-y:auto}
+#reglages h1{font-size:28px;margin:0 0 8px}
+#reglages p{color:#b5b5ba;margin:0 0 20px}
+#reglages label,#reglages button{display:block;width:100%;padding:14px 16px;margin-bottom:10px;border-radius:12px;background:#2c2c2e;text-align:left;font-size:17px;color:#fff}
+#reglages input{position:absolute;opacity:0;width:1px;height:1px}
+#reglages label:focus-within{outline:2px solid #fff}
+#reglages #fermer{background:#fff;color:#000;text-align:center;font-weight:600;margin-top:24px}
+</style>
+</head>
+<body>
+<div id="accueil" class="plein-ecran">
+  <div id="grille"></div>
+  <div id="chercher">Rechercher</div>
+  <div id="dock"></div>
+</div>
+<div id="code" class="plein-ecran">
+  <div id="scene">
+    <div id="point"></div>
+    <div id="ronds" role="img"></div>
+    <div id="touches"></div>
+  </div>
+</div>
+<div id="reglages" class="plein-ecran" hidden>
+  <h1>Réglages du tour</h1>
+  <p>Fais une capture de ton vrai écran d'accueil, puis choisis-la ici. Elle reste sur ce téléphone et n'est envoyée nulle part.</p>
+  <label>Mon écran d'accueil (capture)<input type="file" accept="image/*" id="img-accueil"></label>
+  <button id="raz">Remettre l'écran d'origine</button>
+  <p id="etat" role="status"></p>
+  <button id="fermer">Terminé</button>
+</div>
+<script>
+{
+// Réglages du tour
+const CHIFFRES = 6;
+
+const $ = id => document.getElementById(id);
+const app = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+document.documentElement.classList.toggle('app', app);
+
+// ---- Écran de code. Les chiffres tapés ne sont jamais lus ni gardés : on compte seulement les touches.
+let arme = false, tapes = 0, occupe = false;
+const X = [47, 150, 253], Y = [206, 294, 382, 470]; // coin de chaque touche sur la capture
+const touche = (n, c, l) => `<button data-t="chiffre" aria-label="${n}" style="left:${X[c]}px;top:${Y[l]}px"></button>`;
+$('touches').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => touche(n, (n - 1) % 3, Math.floor((n - 1) / 3))).join('') + touche(0, 1, 3)
+  + '<button class="texte" data-t="urgence" aria-label="Urgence" style="left:29px"></button><button class="texte" data-t="effacer" id="effacer" style="left:235.5px"></button>';
+$('ronds').innerHTML = Array.from({ length: CHIFFRES }, (_, i) => `<span style="left:${84.75 + 38.5 * i}px"></span>`).join('');
+
+function cadrer() {
+  const l = innerWidth, h = $('code').clientHeight;
+  const k = l > h ? h / 667 : Math.max(l / 375, h / 667), x = Math.round((l - 375 * k) / 2), y = Math.round((h - 667 * k) / 2);
+  $('scene').style.transform = k === 1 ? `translate(${x}px,${y}px)` : `translate(${x}px,${y}px) scale(${k})`;
+}
+addEventListener('resize', cadrer);
+cadrer();
+
+function dessiner() {
+  $('code').classList.toggle('arme', arme);
+  [...$('ronds').children].forEach((r, i) => r.classList.toggle('plein', i < tapes));
+  $('ronds').setAttribute('aria-label', `${tapes} chiffres sur ${CHIFFRES}`);
+  $('effacer').textContent = tapes ? 'Effacer' : '';
+  $('effacer').classList.toggle('actif', tapes > 0);
+  $('effacer').setAttribute('aria-label', tapes ? 'Effacer' : 'Annuler');
+}
+function verrouiller() {
+  arme = false; tapes = 0; occupe = false;
+  $('code').classList.remove('ouvert'); $('accueil').classList.remove('arrive'); dessiner();
+}
+function deverrouiller() {
+  $('accueil').classList.add('arrive'); $('code').classList.add('ouvert'); document.activeElement?.blur();
+}
+function refuser() {
+  $('ronds').classList.add('refus');
+  setTimeout(() => { tapes = 0; dessiner(); }, 300);
+  setTimeout(() => { $('ronds').classList.remove('refus'); occupe = false; }, 440);
+}
+function toucher(e) {
+  const t = e.target.closest('button')?.dataset.t;
+  if (!t || occupe) return;
+  if (t === 'urgence') arme = !arme;
+  else if (t === 'effacer') tapes = Math.max(0, tapes - 1);
+  else if (++tapes === CHIFFRES) { occupe = true; setTimeout(arme ? deverrouiller : refuser, 160); }
+  dessiner();
+}
+$('touches').addEventListener('pointerdown', toucher);
+$('touches').addEventListener('click', e => { if (e.detail === 0) toucher(e); });
+document.addEventListener('touchstart', () => {}, { passive: true }); // active l'état :active sur iOS
+addEventListener('contextmenu', e => e.preventDefault());
+
+// ---- Appui long : en haut de l'écran de code -> réglages ; sur l'accueil -> retour au code
+let appui;
+function appuiLong(el, action) {
+  el.addEventListener('pointerdown', e => {
+    clearTimeout(appui);
+    if (!e.target.closest('button')) appui = setTimeout(action, 1000);
+  });
+}
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => clearTimeout(appui));
+appuiLong($('code'), () => { $('reglages').hidden = false; });
+appuiLong($('accueil'), verrouiller);
+document.addEventListener('visibilitychange', () => { if (document.hidden && $('reglages').hidden) { clearTimeout(appui); verrouiller(); } });
+
+// ---- Images personnelles, gardées dans ce téléphone
+const lire = c => { try { return localStorage.getItem('declic-' + c); } catch (e) { return null; } };
+function appliquer() {
+  const a = lire('accueil');
+  $('accueil').classList.toggle('perso', !!a);
+  $('accueil').style.backgroundImage = a ? `url(${a})` : '';
+}
+async function charger(fichier, cle) {
+  const url = URL.createObjectURL(fichier), img = new Image();
+  try {
+    img.src = url; await img.decode();
+    const c = document.createElement('canvas'), x = c.getContext('2d');
+    const k = Math.min(1, 1290 / img.naturalWidth);
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    x.drawImage(img, 0, 0, c.width, c.height);
+    // La vraie barre d'état s'affiche par-dessus : on efface celle de la capture en reflétant le fond juste dessous
+    const h = Math.round(c.width * (c.height / c.width > 2 ? 54 / 393 : 20 / 375)), b = document.createElement('canvas');
+    b.width = c.width; b.height = 2; b.getContext('2d').drawImage(c, 0, h, c.width, 2, 0, 0, c.width, 2);
+    x.drawImage(b, 0, 0, c.width, h);
+    localStorage.setItem('declic-' + cle, c.toDataURL('image/jpeg', .88));
+    $('etat').textContent = 'Image enregistrée.';
+  } catch (e) { $('etat').textContent = "Cette image n'a pas pu être chargée. Essaie avec une autre."; }
+  URL.revokeObjectURL(url); appliquer();
+}
+$('img-accueil').addEventListener('change', e => { const f = e.target.files[0]; if (f) charger(f, 'accueil'); e.target.value = ''; });
+$('raz').addEventListener('click', () => { try { localStorage.removeItem('declic-accueil'); } catch (e) {} appliquer(); $('etat').textContent = "Écran d'origine remis."; });
+$('fermer').addEventListener('click', () => { $('reglages').hidden = true; $('etat').textContent = ''; verrouiller(); });
+
+// ---- Icônes dessinées de l'écran d'accueil par défaut
+const d = new Date(), jour = d.toLocaleDateString('fr-FR', { weekday: 'short' }).toUpperCase();
+const g = (a, b) => `<defs><linearGradient id="ID" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="60" height="60" fill="url(#ID)"/>`;
+const f = c => `<rect width="60" height="60" fill="${c}"/>`;
+const aig = (deg, l, e, c) => `<path d="M30 30V${30 - l}" stroke="${c}" stroke-width="${e}" stroke-linecap="round" transform="rotate(${deg} 30 30)"/>`;
+const bulle = '<path d="M30 14c-11 0-19 7-19 15.500 0 5 3 9.500 7.500 12.200-.3 2.300-1.500 4.300-3.500 5.800 3.600-.2 6.800-1.400 9-3.100 1.900.4 3.900.6 6 .6 11 0 19-7 19-15.500S41 14 30 14z" fill="#fff"/>';
+const ICONES = {
+  FaceTime: g('#67e36f', '#0bbd29') + '<rect x="11" y="19" width="26" height="22" rx="6" fill="#fff"/><path d="M39 27l8-6c1-.7 2 0 2 1v16c0 1-1 1.700-2 1l-8-6z" fill="#fff"/>',
+  Calendrier: f('#fff') + `<text x="30" y="17" font-size="10.500" font-weight="600" text-anchor="middle" fill="#ff3b30">${jour}</text><text x="30" y="49" font-size="34" font-weight="300" text-anchor="middle" fill="#000">${d.getDate()}</text>`,
+  Photos: f('#fff') + ['#f6a21b', '#e9d22a', '#9ccb3b', '#4db88f', '#5a9fd6', '#8a73b8', '#d16a9c', '#ef6a4b'].map((c, i) => `<rect x="23.500" y="9" width="13" height="21" rx="6.500" fill="${c}" fill-opacity=".82" transform="rotate(${i * 45 + 0} 30 30)"/>`).join(''),
+  'Appareil photo': g('#e4e4e8', '#c3c3c9') + '<path d="M13 21h8l3-5h12l3 5h8a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3H13a3 3 0 0 1-3-3V24a3 3 0 0 1 3-3z" fill="#2a2a2d"/><circle cx="30" cy="32" r="9" fill="#d6d6db"/><circle cx="30" cy="32" r="7" fill="#2a2a2d"/>',
+  Mail: g('#1fc2fd', '#1b70f0') + '<rect x="9" y="17" width="42" height="27" rx="5" fill="#fff"/><path d="M10 19l17 14c2 1.600 4 1.600 6 0l17-14M10 43l14-13M50 43L36 30" stroke="#2f8ff5" stroke-width="1.800" fill="none"/>',
+  Notes: f('#fff') + '<rect width="60" height="16" fill="#fecb2e"/><path d="M0 19.500h60" stroke="#c9c9cc" stroke-width="2" stroke-dasharray="1.500 2.500"/><path d="M8 31h44M8 42h44M8 53h44" stroke="#d3d3d6" stroke-width="1.500"/>',
+  Rappels: f('#fff') + ['#1e88ff', '#ff3b30', '#ff9500'].map((c, i) => `<circle cx="13" cy="${16 + i * 14}" r="4" fill="${c}"/><path d="M23 ${16 + i * 14}h30" stroke="#d0d0d4" stroke-width="1.500"/>`).join(''),
+  Horloge: f('#000') + '<circle cx="30" cy="30" r="24" fill="#fff"/>' + [...Array(12)].map((_, i) => `<path d="M30 9v3.500" stroke="#000" stroke-width="1.800" transform="rotate(${i * 30} 30 30)"/>`).join('') + aig((d.getHours() % 12 + d.getMinutes() / 60) * 30, 11, 2.6, '#000') + aig(d.getMinutes() * 6, 18, 2.2, '#000') + aig(150, 19, 1, '#ff9500') + '<circle cx="30" cy="30" r="2" fill="#ff9500"/>',
+  Plans: f('#e9efe2') + '<path d="M0 0h26v24H0z" fill="#8fd27a"/><path d="M36 0h24v20H36z" fill="#f4c9d3"/><path d="M0 60L60 16v18L24 60z" fill="#ffd34d"/><path d="M31 0v60" stroke="#fff" stroke-width="8"/><path d="M0 44h60" stroke="#8cc7f5" stroke-width="7"/><circle cx="31" cy="34" r="10" fill="#1e88ff" stroke="#fff" stroke-width="2.500"/><path d="M31 28l4.500 11-4.500-2.500-4.500 2.500z" fill="#fff"/>',
+  Météo: g('#1d62c7', '#62b6f2') + '<circle cx="23" cy="25" r="10" fill="#ffd426"/><path d="M22 45a8 8 0 0 1 1-16 11 11 0 0 1 20.500 2A7 7 0 0 1 43 45z" fill="#fff"/>',
+  Calculette: f('#1c1c1e') + [0, 1, 2, 3].map(y => [0, 1, 2].map(x => `<circle cx="${16 + x * 14}" cy="${12 + y * 12}" r="4.800" fill="${x === 2 ? '#ff9f0a' : y ? '#6a6a6e' : '#c6c6ca'}"/>`).join('')).join(''),
+  Fichiers: f('#fff') + '<path d="M9 18a4 4 0 0 1 4-4h10l4 4h20a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H13a4 4 0 0 1-4-4z" fill="#1a8cf0"/><path d="M9 26h42v16a4 4 0 0 1-4 4H13a4 4 0 0 1-4-4z" fill="#5cc0fb"/>',
+  Santé: f('#fff') + '<path d="M38 25c-6-5-5-12 1-13 3-.5 5 1.500 6 3.500 1-2 3-4 6-3.500 6 1 7 8 1 13l-7 6z" fill="#ff2d6b" transform="translate(-4 0)"/>',
+  'App Store': g('#1ac4fc', '#1a73ee') + '<path d="M33 14L19.500 38M27 14l16 28M12 36h20M39 36h9M17.500 42l-2 3.500" stroke="#fff" stroke-width="4.500" stroke-linecap="round"/>',
+  Livres: g('#ffae2b', '#ff7d0a') + '<path d="M29 20c-5-4-12-4-18-2v24c6-2 13-2 18 2zM31 20c5-4 12-4 18-2v24c-6-2-13-2-18 2z" fill="#fff"/>',
+  Réglages: g('#e1e1e6', '#8f8f96') + '<circle cx="30" cy="30" r="18" fill="none" stroke="#4a4a4f" stroke-width="6" stroke-dasharray="3.600 2.055"/><circle cx="30" cy="30" r="15.500" fill="none" stroke="#4a4a4f" stroke-width="4"/><circle cx="30" cy="30" r="5" fill="#4a4a4f"/><path d="M30 30V15M30 30l13 7.500M30 30l-13 7.500" stroke="#4a4a4f" stroke-width="3"/>',
+};
+const DOCK = {
+  Téléphone: g('#67e36f', '#0bbd29') + '<path d="M19 13l5 8c.7 1.200.4 2.500-.5 3.400l-2.700 2.400c1.800 4.600 7.800 10.600 12.400 12.400l2.400-2.700c.9-.9 2.200-1.200 3.400-.5l8 5c1.200.8 1.400 2.200.6 3.400-2 3-4.800 4.600-8.100 4.600C27 49 11 33 11 20.500c0-3.300 1.600-6.100 4.600-8.100 1.200-.8 2.600-.6 3.400.6z" fill="#fff"/>',
+  Safari: f('#fff') + '<circle cx="30" cy="30" r="25" fill="#1d8ff2"/><circle cx="30" cy="30" r="22" fill="none" stroke="#fff" stroke-width="3.500" stroke-dasharray=".8 3.807" opacity=".85"/><path d="M45 15L33.200 33.200 26.800 26.800z" fill="#ff3b30"/><path d="M15 45l18.200-11.800-6.400-6.400z" fill="#fff"/>',
+  Messages: g('#67e36f', '#0bbd29') + bulle,
+  Musique: g('#fb5c74', '#fa233b') + '<path d="M25 17l18-4v24.500" stroke="#fff" stroke-width="3.500" fill="none"/><path d="M25 17v25" stroke="#fff" stroke-width="3.500"/><path d="M25 17l18-4v7l-18 4z" fill="#fff"/><ellipse cx="20.500" cy="42.500" rx="6" ry="5" fill="#fff"/><ellipse cx="38.500" cy="38" rx="6" ry="5" fill="#fff"/>',
+};
+let num = 0;
+const icone = ([nom, svg], i, liste) => {
+  const id = 'dg' + num++, x = (i % 4 - 1.5) * 46, y = liste.length > 4 ? (Math.floor(i / 4) - 1.5) * 50 : 90;
+  return `<div class="ic" style="--x:${x}px;--y:${y}px"><svg viewBox="0 0 60 60" fill="none">${svg.replaceAll('ID', id)}</svg>${liste.length > 4 ? `<span>${nom}</span>` : ''}</div>`;
+};
+$('grille').innerHTML = Object.entries(ICONES).map(icone).join('');
+$('dock').innerHTML = Object.entries(DOCK).map(icone).join('');
+
+appliquer();
+dessiner();
+if (app && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

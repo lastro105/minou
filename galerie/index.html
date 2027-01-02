@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Galerie</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Galerie">
+<link rel="apple-touch-icon" href="icone.png">
+<link rel="icon" href="icone.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none;touch-action:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;color:#fff}
+.plein-ecran{position:fixed;top:0;left:0;width:100vw;height:100vh;height:100dvh;overflow:hidden}
+.app .plein-ecran{height:100vh}
+button{border:0;padding:0;color:#fff;font:inherit;background:none;touch-action:manipulation}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.verre{background:rgba(70,70,74,.42);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
+  box-shadow:inset 1px 1px .5px -.5px rgba(255,255,255,.45),inset -1px -1px .5px -.5px rgba(255,255,255,.3),0 4px 18px rgba(0,0,0,.18)}
+
+/* Recherche du nom */
+#demande{z-index:5;background:#222 url(fond.jpg) center/cover;padding:max(34px,calc(env(safe-area-inset-top) + 12px)) 14px 0;transition:opacity .35s ease,transform .35s ease,visibility 0s .35s}
+#demande::before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.34)}
+#demande>*{position:relative}
+#demande:not(.ferme){transition:opacity .35s ease,transform .35s ease}
+#demande.ferme{opacity:0;visibility:hidden;transform:scale(1.06)}
+#champ{display:flex;align-items:center;gap:8px;height:46px;border-radius:23px;padding:0 14px}
+#champ svg{flex:none}
+#nom{flex:1;min-width:0;height:46px;border:0;outline:0;background:none;color:#fff;font:400 18px/1.2 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-user-select:text;user-select:text;touch-action:manipulation;-webkit-appearance:none;appearance:none}
+#nom::-webkit-search-cancel-button{display:none}
+#nom::placeholder{color:rgba(255,255,255,.62)}
+#roue{width:20px;height:20px;border-radius:50%;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;animation:tour .8s linear infinite}
+@keyframes tour{to{transform:rotate(1turn)}}
+#liste{margin-top:10px;border-radius:22px;overflow:hidden}
+#liste:empty{display:none}
+#liste button{display:flex;align-items:center;gap:12px;width:100%;padding:9px 14px;text-align:left}
+#liste button+button{border-top:.5px solid rgba(255,255,255,.18)}
+#liste button:active{background:rgba(255,255,255,.2)}
+#liste i{width:42px;height:42px;border-radius:10px;background:rgba(255,255,255,.16) center 20%/cover;flex:none}
+#liste span{min-width:0;font-size:17px;line-height:21px}
+#liste b,#liste small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
+#liste b{font-weight:600}
+#liste small{font-size:13px;line-height:17px;color:rgba(255,255,255,.7)}
+#message{margin:14px 6px;font-size:15px;line-height:20px;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+#importer{display:inline-block;margin:6px 4px;padding:11px 16px;border-radius:22px;font-size:15px}
+#importer input{position:absolute;opacity:0;width:1px;height:1px}
+#importer:focus-within{outline:2px solid #fff}
+
+/* Photothèque */
+#galerie{background:#000}
+canvas{position:absolute;top:0;left:0;width:100%;height:100%;touch-action:none}
+.barre{transition:opacity .3s}
+.discret .barre{opacity:0;pointer-events:none}
+#haut{position:absolute;top:0;left:0;right:0;height:130px;padding:max(26px,calc(env(safe-area-inset-top) + 6px)) 16px 0;display:flex;align-items:flex-start;justify-content:space-between;pointer-events:none;background:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.28) 55%,transparent)}
+#haut h1{margin:0;font-size:28px;line-height:32px;font-weight:700;letter-spacing:.2px}
+#haut p{margin:1px 0 0;font-size:15px;line-height:19px;font-weight:600}
+#haut div+div{height:38px;border-radius:19px;padding:0 15px;font-size:16px;line-height:38px;font-weight:500}
+#bas{position:absolute;left:20px;right:20px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;pointer-events:none}
+#onglets{display:flex;height:56px;border-radius:28px;padding:4px}
+#onglets div{width:104px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;line-height:13px;font-weight:600}
+#onglets .actif{background:rgba(255,255,255,.17);color:#4aa8ff}
+#loupe{width:56px;height:56px;border-radius:50%;display:grid;place-items:center}
+
+/* Photo ouverte */
+#photo{z-index:3;background:#000;transition:opacity .22s}
+#photo.part{opacity:0;pointer-events:none}
+#photo img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;will-change:transform}
+#photo.part img{transition:transform .22s}
+#photo header{position:absolute;top:max(24px,calc(env(safe-area-inset-top) + 4px));left:14px;right:14px;display:flex;align-items:center}
+#photo header button,#photo footer div{height:44px;border-radius:22px;display:grid;place-items:center}
+#photo header button{width:44px}
+#photo header p{flex:1;margin:0 44px 0 0;text-align:center;font-size:15px;line-height:18px;font-weight:600;text-shadow:0 0 5px rgba(0,0,0,.5)}
+#photo header small{display:block;font-size:12px;line-height:15px;font-weight:400}
+#photo footer{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:16px;right:16px;display:flex;justify-content:space-between}
+#photo footer div{padding:0 11px;grid-auto-flow:column;gap:24px}
+</style>
+</head>
+<body>
+<div id="galerie" class="plein-ecran">
+  <canvas id="toile" aria-label="Galerie de photos"></canvas>
+  <div id="haut" class="barre"><div><h1>Photothèque</h1><p id="date"></p></div><div class="verre">Sélectionner</div></div>
+  <div id="bas" class="barre">
+    <div id="onglets" class="verre">
+      <div class="actif"><svg width="26" height="22" viewBox="0 0 26 22" fill="currentColor"><rect x="1" y="4" width="21" height="16" rx="4"/><path d="M5 2.500h16a3.500 3.500 0 0 1 3.500 3.500v9" fill="none" stroke="currentColor" stroke-width="1.800"/><circle cx="7.500" cy="9" r="1.900" fill="#3a3a3e"/><path d="M4 17l5-4 3 2 4-4.500 4 4V17z" fill="#3a3a3e"/></svg>Photothèque</div>
+      <div><svg width="24" height="22" viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="1.900"><rect x="2" y="8" width="20" height="13" rx="3.500"/><path d="M4.500 4.700h15M7 1.500h10" stroke-linecap="round"/></svg>Collections</div>
+    </div>
+    <div id="loupe" class="verre"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="M15.300 15.300L21.500 21.500"/></svg></div>
+  </div>
+</div>
+
+<div id="photo" class="plein-ecran" hidden>
+  <img id="grande" alt="">
+  <header><button id="retour" class="verre" aria-label="Retour"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2L2 10l8 8"/></svg></button><p id="quand"></p></header>
+  <footer>
+    <div class="verre"><svg width="20" height="25" viewBox="0 0 20 25" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16V2M5.500 6L10 1.500 14.500 6M6 9.500H3.500A1.500 1.500 0 0 0 2 11v11a1.500 1.500 0 0 0 1.500 1.500h13A1.500 1.500 0 0 0 18 22V11a1.500 1.500 0 0 0-1.500-1.500H14"/></svg></div>
+    <div class="verre"><svg width="23" height="21" viewBox="0 0 23 21" fill="none" stroke="currentColor" stroke-width="1.900"><path d="M11.500 19.500C5 15 1.500 11.500 1.500 7A5.300 5.300 0 0 1 11.500 4.500 5.300 5.300 0 0 1 21.500 7c0 4.500-3.500 8-10 12.500z" stroke-linejoin="round"/></svg><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round"><circle cx="11" cy="11" r="9.500"/><path d="M11 10v5.500M11 6.500v.1"/></svg></div>
+    <div class="verre"><svg width="20" height="24" viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"><path d="M1.500 5h17M7 5V2.500h6V5M3.500 5l1 15.500a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2L16.500 5M7.500 9.500l.4 8.500M12.500 9.500l-.4 8.500"/></svg></div>
+  </footer>
+</div>
+
+<div id="demande" class="plein-ecran">
+  <form id="champ" class="verre" autocomplete="off">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"><circle cx="10" cy="10" r="7.500"/><path d="M15.700 15.700L22 22"/></svg>
+    <input id="nom" type="search" placeholder="Nom d'une célébrité" aria-label="Nom d'une célébrité" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" enterkeyhint="go">
+    <div id="roue" hidden></div>
+  </form>
+  <div id="liste" class="verre"></div>
+  <p id="message" role="status"></p>
+  <label id="importer" class="verre">Utiliser une image du téléphone<input type="file" id="fichier" accept="image/*"></label>
+</div>
+
+<script src="pico.js"></script>
+<script>
+{
+// Réglages du tour
+const COLONNES = 60;            // photos par ligne quand tout est dézoomé
+const TEINTE = 0.68;            // force des couleurs du portrait une fois dézoomé (0 à 1)
+const NIVEAUX = [3, 5, 9, 18];  // paliers de zoom, en photos par ligne
+const DEPART = 3;
+
+const $ = id => document.getElementById(id);
+const app = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+document.documentElement.classList.toggle('app', app);
+const borne = (v, a, b) => Math.max(a, Math.min(b, v));
+const doux = (a, b, x) => { const t = borne((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+// ---- Ressources
+const image = (url, cors) => new Promise((ok, non) => {
+  const i = new Image();
+  if (cors) i.crossOrigin = 'anonymous';
+  i.onload = () => ok(i); i.onerror = () => non(new Error('image')); i.src = url;
+});
+let planche, infos;
+const pret = Promise.all([image('planche.jpg'), fetch('photos.json').then(r => r.json())]).then(([p, j]) => { planche = p; infos = j; });
+pret.catch(() => {});
+let visages;
+const detecteur = () => visages ??= fetch('visage.bin').then(r => r.arrayBuffer()).then(b => pico.unpack_cascade(new Int8Array(b)));
+
+// Photos en taille moyenne, chargées à la demande et limitées en mémoire
+const moyennes = new Map();
+function moyenne(n) {
+  let m = moyennes.get(n);
+  if (m) { moyennes.delete(n); moyennes.set(n, m); return m.complete && m.naturalWidth ? m : null; }
+  m = new Image(); m.onload = () => demander(); m.src = `m/${n}.jpg`; moyennes.set(n, m);
+  if (moyennes.size > 70) moyennes.delete(moyennes.keys().next().value);
+  return null;
+}
+
+// ---- Mosaïque
+const toile = $('toile'), ctx = toile.getContext('2d', { alpha: false });
+let W, H, D, LIGNES, cases = null, mini, voile;
+let s = 1, ox = 0, oy = 0; // taille d'une photo et position de la vue, en points
+
+function mesurer() {
+  const r = $('galerie').getBoundingClientRect();
+  W = r.width; H = r.height; D = Math.min(3, devicePixelRatio || 1);
+  toile.width = Math.round(W * D); toile.height = Math.round(H * D);
+}
+const sMin = () => Math.max(W / COLONNES, H / LIGNES);
+const sMax = () => W / 3;
+
+function cadrerVisage(img, classer) {
+  const iw = img.naturalWidth, ih = img.naturalHeight, ratio = COLONNES / LIGNES;
+  const maxL = Math.min(iw, ih * ratio);
+  let l = maxL, cx = iw / 2, y = Math.min((ih - maxL / ratio) / 2, ih * .06);
+  if (classer) {
+    const k = Math.min(1, 320 / Math.max(iw, ih)), c = document.createElement('canvas');
+    c.width = Math.round(iw * k); c.height = Math.round(ih * k);
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, c.width, c.height);
+    const p = x.getImageData(0, 0, c.width, c.height).data, gris = new Uint8Array(c.width * c.height);
+    for (let i = 0; i < gris.length; i++) gris[i] = (2 * p[4 * i] + 7 * p[4 * i + 1] + p[4 * i + 2]) / 10;
+    let t = pico.run_cascade({ pixels: gris, nrows: c.height, ncols: c.width, ldim: c.width }, classer,
+      { shiftfactor: .08, minsize: 28, maxsize: 1000, scalefactor: 1.08 });
+    t = pico.cluster_detections(t, .2).filter(d => d[3] > 12).sort((a, b) => b[3] * b[2] - a[3] * a[2]);
+    if (t.length) {
+      const [fy, fx, taille] = t[0].map(v => v / k);
+      l = Math.min(maxL, taille * 1.75); cx = fx; y = fy - Math.min(taille * 1.3, l / ratio * .45);
+    }
+  }
+  const h = l / ratio;
+  return [borne(cx - l / 2, 0, iw - l), borne(y, 0, ih - h), l, h];
+}
+
+function composer(img, classer) {
+  LIGNES = Math.ceil(H / (W / COLONNES) - .02);
+  const n = COLONNES * LIGNES, [x, y, l, h] = cadrerVisage(img, classer);
+  // Couleur moyenne de chaque case : réduction par moitiés pour ne rien perdre
+  let c = document.createElement('canvas'); c.width = COLONNES * 8; c.height = LIGNES * 8;
+  let g = c.getContext('2d'); g.fillStyle = '#888'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high';
+  g.drawImage(img, x, y, l, h, 0, 0, c.width, c.height);
+  const src = g.getImageData(0, 0, c.width, c.height).data, cible = new Float32Array(n * 3);
+  for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) {
+    const a = ((j >> 3) * COLONNES + (i >> 3)) * 3, b = (j * c.width + i) * 4;
+    cible[a] += src[b] / 64; cible[a + 1] += src[b + 1] / 64; cible[a + 2] += src[b + 2] / 64;
+  }
+  // Contraste étalé, pour que le portrait se lise de loin
+  const lum = Array.from({ length: n }, (_, i) => .3 * cible[3 * i] + .59 * cible[3 * i + 1] + .11 * cible[3 * i + 2]).sort((a, b) => a - b);
+  const bas = lum[Math.floor(n * .02)], haut = lum[Math.floor(n * .98)], k = borne(215 / Math.max(haut - bas, 1), 1, 1.7), dec = 22 - bas * k;
+  const moy = infos.moyennes, N = moy.length, usage = new Uint16Array(N), bloque = new Int32Array(N).fill(-1);
+  cases = new Uint16Array(n);
+  voile = document.createElement('canvas'); voile.width = COLONNES; voile.height = LIGNES;
+  const vg = voile.getContext('2d'), vd = vg.createImageData(COLONNES, LIGNES);
+  for (let i = 0; i < n; i++) {
+    const col = i % COLONNES, t = [0, 1, 2].map(q => borne(cible[3 * i + q] * (k > 1 ? k : 1) + (k > 1 ? Math.min(dec, 20) : 0), 0, 255));
+    // Pas deux fois la même photo dans le voisinage
+    for (let dy = 0; dy <= 8; dy++) for (let dx = -4; dx <= 4; dx++) {
+      if (dy === 0 && dx >= 0) break;
+      const a = i - dy * COLONNES + dx;
+      if (a >= 0 && col + dx >= 0 && col + dx < COLONNES) bloque[cases[a]] = i;
+    }
+    let m = 0, mieux = Infinity;
+    for (let p = 0; p < N; p++) {
+      if (bloque[p] === i) continue;
+      const q = moy[p], d = Math.abs(q[0] - t[0]) * .8 + Math.abs(q[1] - t[1]) * 1.3 + Math.abs(q[2] - t[2]) * .7 + usage[p] * .9 + Math.random() * 34;
+      if (d < mieux) { mieux = d; m = p; }
+    }
+    cases[i] = m; usage[m]++;
+    for (let q = 0; q < 3; q++) vd.data[4 * i + q] = borne((t[q] - (1 - TEINTE) * moy[m][q]) / TEINTE, 0, 255);
+    vd.data[4 * i + 3] = 255;
+  }
+  vg.putImageData(vd, 0, 0);
+  // Vue d'ensemble dessinée une fois pour toutes
+  const T = 32, { cote, colonnes } = infos;
+  mini = document.createElement('canvas'); mini.width = COLONNES * T; mini.height = LIGNES * T;
+  const mg = mini.getContext('2d', { alpha: false }); mg.imageSmoothingQuality = 'high';
+  for (let i = 0; i < n; i++) { const p = cases[i]; mg.drawImage(planche, p % colonnes * cote, Math.floor(p / colonnes) * cote, cote, cote, i % COLONNES * T, Math.floor(i / COLONNES) * T, T, T); }
+}
+
+// ---- Rendu
+let prevu = 0;
+function demander() { if (!prevu) prevu = requestAnimationFrame(t => { prevu = 0; rendre(); }); }
+function rendre() {
+  if (!cases) return;
+  const { cote, colonnes } = infos, px = s * D;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, toile.width, toile.height);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = px < 30 ? 'high' : 'medium';
+  if (px <= 36) ctx.drawImage(mini, -ox * D, -oy * D, COLONNES * px, LIGNES * px);
+  else {
+    const c0 = borne(Math.floor(ox / s), 0, COLONNES), c1 = borne(Math.ceil((ox + W) / s), 0, COLONNES);
+    const l0 = borne(Math.floor(oy / s), 0, LIGNES), l1 = borne(Math.ceil((oy + H) / s), 0, LIGNES);
+    const joint = s > 26 ? Math.max(1, Math.round(D)) : 1, net = px > cote * 1.05;
+    for (let l = l0; l < l1; l++) {
+      const y = Math.round((l * s - oy) * D), h = Math.round(((l + 1) * s - oy) * D) - y - joint;
+      for (let c = c0; c < c1; c++) {
+        const x = Math.round((c * s - ox) * D), w = Math.round(((c + 1) * s - ox) * D) - x - joint, p = cases[l * COLONNES + c];
+        const m = net && moyenne(p);
+        if (m) ctx.drawImage(m, x, y, w, h);
+        else ctx.drawImage(planche, p % colonnes * cote, Math.floor(p / colonnes) * cote, cote, cote, x, y, w, h);
+      }
+    }
+  }
+  const a = TEINTE * (1 - doux(Math.log(sMin() * 1.15), Math.log(W / 6), Math.log(s)));
+  if (a > .004) {
+    ctx.globalAlpha = a; ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(voile, -ox * D, -oy * D, COLONNES * px, LIGNES * px);
+    ctx.globalAlpha = 1;
+  }
+  $('galerie').classList.toggle('discret', s < sMin() * 1.6);
+  const ligne = borne(Math.floor((oy + H / 2) / s), 0, LIGNES - 1);
+  const texte = quand(ligne * COLONNES).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  if ($('date').textContent !== texte) $('date').textContent = texte;
+}
+// Dates inventées mais cohérentes : les plus récentes en bas
+const quand = i => new Date(Date.now() - (COLONNES * LIGNES - i) * 5.3 * 36e5 - (i * 7919 % 240) * 6e4);
+
+// ---- Mouvement
+const marge = e => e > 40 ? 84 : 0; // place pour les onglets sous la dernière ligne
+const maxX = e => COLONNES * e - W, maxY = e => LIGNES * e - H + marge(e);
+let anim = 0;
+function stop() { cancelAnimationFrame(anim); anim = 0; }
+function aller(s1, x1, y1, duree = 320) {
+  stop();
+  const s0 = s, x0 = ox, y0 = oy, t0 = performance.now();
+  x1 = borne(x1, 0, Math.max(0, maxX(s1))); y1 = borne(y1, 0, Math.max(0, maxY(s1)));
+  const pas = t => {
+    const k = 1 - (1 - borne((t - t0) / duree, 0, 1)) ** 3;
+    s = s0 * (s1 / s0) ** k;
+    const u = Math.abs(s1 / s0 - 1) > .002 ? (s - s0) / (s1 - s0) : k;
+    ox = x0 + (x1 - x0) * u; oy = y0 + (y1 - y0) * u;
+    if (k >= 1) { s = s1; ox = x1; oy = y1; anim = 0; } else anim = requestAnimationFrame(pas);
+    rendre();
+  };
+  anim = requestAnimationFrame(pas);
+}
+// Après un zoom, on se cale sur le palier le plus proche
+function caler(fx, fy, sens = 0) {
+  const paliers = [...NIVEAUX.map(n => W / n), sMin()];
+  let cible = paliers.reduce((a, b) => Math.abs(Math.log(b / s) - sens) < Math.abs(Math.log(a / s) - sens) ? b : a);
+  const wx = (ox + fx) / s, wy = (oy + fy) / s;
+  let x = wx * cible - fx;
+  if (cible > sMin() * 1.01) x = Math.round(x / cible) * cible;
+  aller(cible, x, wy * cible - fy);
+}
+const elastique = (v, max) => v < 0 ? v * .45 : v > max ? max + (v - max) * .45 : v;
+
+let geste = null, vx = 0, vy = 0;
+const point = t => ({ x: t.clientX, y: t.clientY });
+function debut(e) {
+  if (!cases) return;
+  const t = e.touches;
+  if (t.length === 1) { const bouge = !!anim; stop(); const p = point(t[0]); geste = { type: 'pan', p0: p, p, ox, oy, t: e.timeStamp, t0: e.timeStamp, tape: !bouge }; vx = vy = 0; }
+  else if (t.length === 2) pincer(t);
+}
+function pincer(t) {
+  stop();
+  const a = point(t[0]), b = point(t[1]), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  geste = { type: 'zoom', d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s0: s, wx: (ox + m.x) / s, wy: (oy + m.y) / s, m, v: 0, t: performance.now() };
+}
+function bouge(e) {
+  e.preventDefault();
+  if (!geste) return;
+  const t = e.touches;
+  if (geste.type === 'zoom' && t.length >= 2) {
+    const a = point(t[0]), b = point(t[1]), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, mn = sMin(), mx = sMax();
+    let n = geste.s0 * Math.hypot(a.x - b.x, a.y - b.y) / geste.d;
+    if (n < mn) n = mn * (n / mn) ** .25; else if (n > mx) n = mx * (n / mx) ** .25;
+    const maint = performance.now(), dt = Math.max(1, maint - geste.t);
+    geste.v = geste.v * .6 + Math.log(n / s) / dt * .4; geste.t = maint; geste.m = m;
+    s = n; ox = geste.wx * s - m.x; oy = geste.wy * s - m.y;
+    // Les bords restent collés à l'écran tant que la mosaïque le dépasse
+    ox = maxX(s) > 0 ? borne(ox, 0, maxX(s)) : maxX(s) / 2; oy = maxY(s) > 0 ? borne(oy, 0, maxY(s)) : maxY(s) / 2;
+    demander();
+  } else if (geste.type === 'pan' && t.length === 1) {
+    const p = point(t[0]), dx = p.x - geste.p0.x, dy = p.y - geste.p0.y, dt = Math.max(1, e.timeStamp - geste.t);
+    if (geste.tape && Math.hypot(dx, dy) < 7) return;
+    geste.tape = false;
+    vx = vx * .5 - (p.x - geste.p.x) / dt * .5; vy = vy * .5 - (p.y - geste.p.y) / dt * .5;
+    geste.p = p; geste.t = e.timeStamp;
+    if (s < W / 10) ox = elastique(geste.ox - dx, Math.max(0, maxX(s))); else vx = 0; // comme dans Photos : défilement vertical seul de près
+    oy = elastique(geste.oy - dy, Math.max(0, maxY(s)));
+    demander();
+  }
+}
+function fin(e) {
+  if (!geste) return;
+  if (geste.type === 'zoom') {
+    if (e.touches.length < 2) { const g = geste; geste = null; caler(g.m.x, g.m.y, borne(g.v * 160, -.7, .7)); }
+    return;
+  }
+  const g = geste; geste = null;
+  if (g.tape) { if (e.type === 'touchend' && e.timeStamp - g.t0 < 400) toucher(g.p0); return; }
+  if (e.timeStamp - g.t > 80) vx = vy = 0;
+  lancer();
+}
+function lancer() {
+  let t0 = performance.now();
+  const pas = t => {
+    const dt = Math.min(34, t - t0); t0 = t;
+    ox += vx * dt; oy += vy * dt;
+    const f = .9978 ** dt; vx *= f; vy *= f;
+    const mx = Math.max(0, maxX(s)), my = Math.max(0, maxY(s));
+    if (ox < 0 || ox > mx) { vx *= .7; ox += (borne(ox, 0, mx) - ox) * Math.min(1, dt / 90); }
+    if (oy < 0 || oy > my) { vy *= .7; oy += (borne(oy, 0, my) - oy) * Math.min(1, dt / 90); }
+    const dehors = Math.abs(ox - borne(ox, 0, mx)) + Math.abs(oy - borne(oy, 0, my));
+    if (Math.hypot(vx, vy) < .015 && dehors < .4) { ox = borne(ox, 0, mx); oy = borne(oy, 0, my); anim = 0; } else anim = requestAnimationFrame(pas);
+    rendre();
+  };
+  anim = requestAnimationFrame(pas);
+}
+toile.addEventListener('touchstart', debut, { passive: false });
+toile.addEventListener('touchmove', bouge, { passive: false });
+toile.addEventListener('touchend', fin);
+toile.addEventListener('touchcancel', fin);
+// Sur ordinateur : molette pour défiler, Ctrl + molette ou pincement du pavé pour zoomer
+let pause;
+toile.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (!cases) return;
+  stop();
+  if (e.ctrlKey) {
+    const n = borne(s * Math.exp(-e.deltaY * .01), sMin(), sMax()), wx = (ox + e.clientX) / s, wy = (oy + e.clientY) / s;
+    s = n; ox = wx * s - e.clientX; oy = wy * s - e.clientY;
+    clearTimeout(pause); pause = setTimeout(() => caler(e.clientX, e.clientY), 180);
+  } else { oy += e.deltaY; if (s < W / 10) ox += e.deltaX; }
+  ox = borne(ox, 0, Math.max(0, maxX(s))); oy = borne(oy, 0, Math.max(0, maxY(s)));
+  demander();
+}, { passive: false });
+addEventListener('gesturestart', e => e.preventDefault());
+addEventListener('contextmenu', e => e.preventDefault());
+
+function toucher(p) {
+  const c = Math.floor((ox + p.x) / s), l = Math.floor((oy + p.y) / s);
+  if (c < 0 || l < 0 || c >= COLONNES || l >= LIGNES) return;
+  if (s < W / 10) { const t = W / 5; aller(t, Math.round((c - 2)) * t, (l + .5) * t - H / 2, 420); return; }
+  ouvrir(l * COLONNES + c);
+}
+
+// ---- Photo en grand
+let ouverte = 0, tir = null;
+function ouvrir(i) {
+  ouverte = borne(i, 0, cases.length - 1);
+  const n = cases[ouverte], d = quand(ouverte), g = $('grande');
+  g.style.transform = ''; g.src = `m/${n}.jpg`;
+  const grande = new Image(); grande.onload = () => { if (cases && cases[ouverte] === n) g.src = grande.src; }; grande.src = `g/${n}.jpg`;
+  $('quand').innerHTML = `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}<small>${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</small>`;
+  if ($('photo').hidden) {
+    $('photo').hidden = false; $('photo').className = 'plein-ecran';
+    g.animate({ transform: ['scale(.4)', 'none'], opacity: [.3, 1] }, { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1)' });
+  }
+}
+function fermer() {
+  $('photo').classList.add('part');
+  setTimeout(() => { $('photo').hidden = true; $('grande').removeAttribute('src'); }, 220);
+}
+$('retour').addEventListener('click', fermer);
+$('photo').addEventListener('touchstart', e => { tir = e.touches.length === 1 && !e.target.closest('button') ? { ...point(e.touches[0]), axe: '' } : null; }, { passive: true });
+$('photo').addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (!tir) return;
+  const p = point(e.touches[0]); tir.dx = p.x - tir.x; tir.dy = p.y - tir.y;
+  tir.axe ||= Math.hypot(tir.dx, tir.dy) < 8 ? '' : Math.abs(tir.dx) > Math.abs(tir.dy) ? 'x' : 'y';
+  if (tir.axe === 'x') $('grande').style.transform = `translateX(${tir.dx}px)`;
+  if (tir.axe === 'y') $('grande').style.transform = `translate(${tir.dx}px,${tir.dy}px) scale(${1 - Math.min(.4, Math.abs(tir.dy) / 900)})`;
+}, { passive: false });
+$('photo').addEventListener('touchend', () => {
+  if (!tir || !tir.axe) return;
+  const { axe, dx, dy } = tir; tir = null;
+  if (axe === 'y' && dy > 80) return fermer();
+  if (axe === 'x' && Math.abs(dx) > 60) { ouvrir(ouverte + (dx < 0 ? 1 : -1)); $('grande').animate({ transform: [`translateX(${dx < 0 ? W + dx : dx - W}px)`, 'none'] }, { duration: 240, easing: 'ease-out' }); return; }
+  $('grande').animate({ transform: [$('grande').style.transform, 'none'] }, { duration: 200, easing: 'ease-out' }); $('grande').style.transform = '';
+});
+
+// ---- Recherche de la célébrité sur Wikipédia
+const memoire = new Map();
+async function chercher(nom, langue = 'fr') {
+  const cle = langue + nom.toLowerCase();
+  if (memoire.has(cle)) return memoire.get(cle);
+  for (const gen of ['prefixsearch&gpslimit=8&gpssearch=', 'search&gsrlimit=8&gsrsearch=']) {
+    const r = await fetch(`https://${langue}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=pageimages|description&piprop=thumbnail&pithumbsize=500&pilimit=8&generator=${gen}${encodeURIComponent(nom)}`);
+    if (!r.ok) throw new Error('reseau');
+    const pages = ((await r.json()).query?.pages ?? []).sort((a, b) => a.index - b.index)
+      .filter(p => p.thumbnail && !/\.svg/i.test(p.thumbnail.source))
+      .map(p => ({ titre: p.title, texte: p.description ?? '', url: p.thumbnail.source }));
+    if (pages.length) { memoire.set(cle, pages); return pages; }
+  }
+  return [];
+}
+const trouver = async nom => { const f = await chercher(nom); return f.length ? f : chercher(nom, 'en'); };
+
+let resultats = [], attente, tourRecherche = 0, occupe = false;
+function lister() {
+  $('liste').replaceChildren(...resultats.slice(0, 5).map(r => {
+    const b = document.createElement('button'), i = document.createElement('i'), t = document.createElement('span'), n = document.createElement('b'), d = document.createElement('small');
+    b.type = 'button'; i.style.backgroundImage = `url("${encodeURI(decodeURI(r.url))}")`; n.textContent = r.titre; d.textContent = r.texte || 'Wikipédia';
+    t.append(n, d); b.append(i, t); b.addEventListener('click', () => lancerTour(r.url));
+    return b;
+  }));
+}
+$('nom').addEventListener('input', () => {
+  clearTimeout(attente); $('message').textContent = '';
+  const q = $('nom').value.trim(), n = ++tourRecherche;
+  if (q.length < 3) { resultats = []; lister(); return; }
+  attente = setTimeout(async () => {
+    try { const r = await chercher(q); if (n === tourRecherche) { resultats = r; lister(); } } catch (e) {}
+  }, 260);
+});
+$('champ').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('nom').value.trim();
+  if (!q || occupe) return;
+  clearTimeout(attente); const n = ++tourRecherche;
+  patienter(true); $('message').textContent = '';
+  try {
+    const r = await trouver(q);
+    if (n !== tourRecherche) return;
+    if (r.length) { await lancerTour(r[0].url); return; }
+    $('message').textContent = `Aucune photo trouvée pour « ${q} ». Vérifie l'orthographe ou utilise une image du téléphone.`;
+  } catch (err) { $('message').textContent = 'Pas de connexion. Vérifie le réseau ou utilise une image du téléphone.'; }
+  patienter(false);
+});
+$('fichier').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const url = URL.createObjectURL(f); await lancerTour(url); URL.revokeObjectURL(url);
+});
+function patienter(v) { occupe = v; $('roue').hidden = !v; }
+
+async function lancerTour(url) {
+  patienter(true); $('message').textContent = '';
+  try {
+    const [img, classer] = await Promise.all([image(url, !url.startsWith('blob:')), detecteur().catch(() => null), pret]);
+    mesurer(); composer(img, classer);
+    s = W / DEPART; ox = Math.round(COLONNES / 2 - DEPART / 2) * s; oy = maxY(s);
+    $('nom').blur(); rendre(); $('demande').classList.add('ferme');
+  } catch (e) { $('message').textContent = "Cette photo n'a pas pu être chargée. Essaie un autre résultat."; }
+  patienter(false);
+}
+function recommencer() {
+  stop(); cases = null; geste = null; tourRecherche++; patienter(false);
+  $('photo').hidden = true; $('demande').classList.remove('ferme');
+  $('nom').value = ''; resultats = []; lister(); $('message').textContent = '';
+}
+
+// Recommencer : appui long sur le titre, ou retour dans l'app depuis l'icône
+let appui;
+$('galerie').addEventListener('touchstart', e => {
+  clearTimeout(appui);
+  if (e.touches.length === 1 && e.touches[0].clientY < 90) appui = setTimeout(recommencer, 1200);
+}, { passive: true });
+for (const ev of ['touchend', 'touchmove', 'touchcancel']) $('galerie').addEventListener(ev, () => clearTimeout(appui), { passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden && cases) recommencer(); });
+document.addEventListener('touchstart', () => {}, { passive: true });
+addEventListener('resize', () => {
+  if (!cases) return;
+  const l = W, h = H; mesurer();
+  if (W !== l) { const k = W / l; s *= k; ox *= k; oy *= k; }
+  s = Math.max(s, sMin()); ox = borne(ox, 0, Math.max(0, maxX(s))); oy = borne(oy, 0, Math.max(0, maxY(s))); rendre();
+});
+
+if (app && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
