@@ -1,5 +1,5 @@
 // Garde l'app en mémoire pour qu'elle s'ouvre sans réseau.
-const PREFIXE = 'code-', CACHE = PREFIXE + '3';
+const PREFIXE = 'code-', CACHE = PREFIXE + '4';
 const FICHIERS = ['./', 'fond.jpg', 'point.png', 'vide.jpg', 'accueil.jpg', 'dock.jpg', 'icone.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
