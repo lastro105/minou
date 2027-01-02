@@ -1,5 +1,5 @@
 // Garde l'app en mémoire pour qu'elle s'ouvre sans réseau.
-const PREFIXE = 'galerie-', CACHE = PREFIXE + '2';
+const PREFIXE = 'galerie-', CACHE = PREFIXE + '3';
 const FICHIERS = ['./', 'planche.jpg', 'photos.json', 'pico.js', 'visage.bin', 'fond.jpg', 'icone.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
